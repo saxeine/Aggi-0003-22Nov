@@ -32,7 +32,8 @@ export function buildScriptLinesHtml(script: string, voiceSettings: VoiceSetting
       style += ' background-color: rgba(30, 41, 59, 0.5); border-left: 4px solid #475569;';
     }
 
-    const content = trimmed.replace(/\*\*(.*?)\*\*/g, '<strong style="color: #fff; font-weight: 700;">$1</strong>');
+    const escaped = trimmed.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    const content = escaped.replace(/\*\*(.*?)\*\*/g, '<strong style="color: #fff; font-weight: 700;">$1</strong>');
     htmlOutput += `<div style="${style}">${content}</div>`;
   });
 

@@ -676,6 +676,7 @@ export const StockTradingAssistant: React.FC<{ theme?: 'charcoal' | 'silver' | '
   return (
     <div className={`min-h-screen ${st.bg} ${st.text} flex flex-col font-sans antialiased overflow-x-hidden selection:bg-blue-500 selection:text-white`}>
       
+      <div role="alert" className="bg-amber-950 border-b border-amber-500 px-4 py-3 text-amber-200 text-sm font-bold">Simulation only: stock prices, charts and trading signals are generated examples, not live market data. Do not use them for trading decisions.</div>
       {/* HEADER BAR */}
       <header className={`sticky top-0 z-40 ${st.headerBg} border-b backdrop-blur-md px-4 py-3`}>
         <div className="max-w-[1700px] mx-auto flex flex-wrap items-center justify-between gap-4">
@@ -693,10 +694,10 @@ export const StockTradingAssistant: React.FC<{ theme?: 'charcoal' | 'silver' | '
                 </h1>
               </div>
               <div className="text-[11px] text-slate-400 flex items-center gap-2">
-                <span>Real-Time Multi-Factor Stock Analyst</span>
+                <span>Simulated Multi-Factor Stock Analyst</span>
                 <span className="inline-block w-1 h-1 rounded-full bg-slate-600" />
                 <span className="text-blue-400 flex items-center gap-1 font-mono">
-                  <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-ping inline-block" /> Auto-Fluctuating Ticker Index
+                  <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-ping inline-block" /> Simulated Ticker Index
                 </span>
               </div>
             </div>

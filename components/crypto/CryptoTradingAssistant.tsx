@@ -1,7 +1,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { CoinId, Timeframe, PriceData, OHLCCandle, AnalysisResult } from '../../crypto-types';
-import { COINS, COIN_MAP, TIMEFRAMES, DEFAULT_SEK_RATE, FALLBACK_PRICES } from '../../constants/crypto';
+import { COINS, COIN_MAP, TIMEFRAMES, DEFAULT_SEK_RATE } from '../../constants/crypto';
 import { TradingHeatmap } from './TradingHeatmap';
 import { fetchAllPrices, fetchOHLC, fetchFXRates } from '../../services/cryptoApi';
 import { analyzeCandles } from '../../services/cryptoIndicators';
@@ -286,7 +286,7 @@ export const CryptoTradingAssistant: React.FC<{ theme?: 'charcoal' | 'silver' | 
   const [assistantTab, setAssistantTab] = useState<'terminal' | 'portfolio' | 'heatmap'>(() => {
     return (localStorage.getItem('assistantTab') as 'terminal' | 'portfolio' | 'heatmap') || 'terminal';
   });
-  const [prices, setPrices] = useState<Record<CoinId, PriceData>>(() => FALLBACK_PRICES as Record<CoinId, PriceData>);
+  const [prices, setPrices] = useState<Record<CoinId, PriceData>>({});
   const [sekRate, setSekRate] = useState<number>(DEFAULT_SEK_RATE);
   const [thbRate, setThbRate] = useState<number>(34.50);
   const [selectedCoin, setSelectedCoin] = useState<CoinId>(() => {
@@ -481,7 +481,8 @@ export const CryptoTradingAssistant: React.FC<{ theme?: 'charcoal' | 'silver' | 
     try {
       // Get latest available price (from state or fallback)
       // Use price from state but don't make the entire effect depend on the 'prices' object
-      const currentPriceData = prices[selectedCoin] || FALLBACK_PRICES[selectedCoin] || { usd: 0, usd_24h_change: 0 };
+      const currentPriceData = prices[selectedCoin];
+      if (!currentPriceData || isUsingSnapshot) { setAnalysis(null); setCandles([]); return; }
       
       const fetchedCandles = await fetchOHLC(selectedCoin, days, currentPriceData.usd);
       setCandles(fetchedCandles);
@@ -489,10 +490,12 @@ export const CryptoTradingAssistant: React.FC<{ theme?: 'charcoal' | 'silver' | 
       setAnalysis(result);
     } catch (err) {
       console.error("Error running analysis:", err);
+      setAnalysis(null);
+      setCandles([]);
     } finally {
       setAnalysisLoading(false);
     }
-  }, [selectedCoin, timeframe, sekRate, prices, coinMap]); // Still a bit dependent on prices but we'll control the call
+  }, [selectedCoin, timeframe, sekRate, prices, coinMap, isUsingSnapshot]); // Still a bit dependent on prices but we'll control the call
 
   // Initial load: Fetch prices first, then analysis
   useEffect(() => {
@@ -970,7 +973,7 @@ export const CryptoTradingAssistant: React.FC<{ theme?: 'charcoal' | 'silver' | 
               <div className="flex items-center gap-3">
                 <AlertTriangle className="w-5 h-5 text-rose-400 shrink-0" />
                 <div className="text-sm">
-                  <span className="font-bold">Notice:</span> CoinGecko price API rate limit reached. Using realistic live fallback simulation data.
+                  <span className="font-bold">Notice:</span> Live prices are unavailable. Showing a previously saved snapshot; values may be outdated and analysis is disabled.
                 </div>
               </div>
               <button 

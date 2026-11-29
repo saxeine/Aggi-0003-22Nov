@@ -987,8 +987,11 @@ const App: React.FC = () => {
   };
 
   const handleRegenerate = async (newScript: string, engine: AudioEngine) => {
+      if (!newScript.trim() || newScript.length > 4000) {
+          alert('Please enter a script of at most 4,000 characters.');
+          return false;
+      }
       setToolLoadingState(prev => ({ ...prev, 'regenerate': true }));
-      setGeneratedAudio(null);
       try {
           // 1. Generate Audio
           let speakers = 1;
@@ -1003,7 +1006,7 @@ const App: React.FC = () => {
               .replace(/[ \t]+/g, ' ')
               .replace(/\n{3,}/g, '\n\n')
               .trim();
-          const speechText = (cleanedRegen || (newScript || '').trim()).substring(0, 4000).trim();
+          const speechText = (cleanedRegen || (newScript || '').trim()).trim();
           if (!speechText) {
               audioNote = 'Podcast script text was empty — audio synthesis was skipped.';
           } else if (engine.type === 'gemini') {
@@ -1013,7 +1016,6 @@ const App: React.FC = () => {
                   console.warn('Audio regeneration failed:', speechErr);
               }
               if (audioBase64) {
-                  setGeneratedAudio(audioBase64);
               } else {
                   audioNote = 'Audio generation failed with the Gemini engine. Your transcript is ready below — you can retry audio from the player.';
               }
@@ -1038,7 +1040,6 @@ const App: React.FC = () => {
                   ) {
                       maggiStore.updateSettings({ freeLlmVoiceModel: maggiResult.assignedVoiceModel });
                   }
-                  if (audioBase64) setGeneratedAudio(audioBase64);
               } catch (speechErr: any) {
                   console.warn('MAGGI TTS regeneration failed:', speechErr);
                   audioNote = `FreeLLMAPI (MAGGI) voice synthesis failed (${speechErr?.message || 'unavailable'}). Check Settings → AI Engine → MAGGI → Podcast Voice / TTS Model or assign an available TTS next in sequence.`;
@@ -1047,11 +1048,16 @@ const App: React.FC = () => {
               try {
                   audioBase64 = await generateCustomSpeech(speechText, engine.settings);
                   audioMimeType = 'audio/mpeg';
-                  setGeneratedAudio(audioBase64);
               } catch (speechErr: any) {
                   audioNote = `Custom speech synthesis failed (${speechErr?.message || 'unavailable'}). Check the endpoint, model, voice, credentials and browser CORS access, then retry.`;
               }
           }
+
+          if (!audioBase64) {
+              alert(audioNote || 'Audio generation returned no audio. Your previous audio and edited script were preserved.');
+              return false;
+          }
+          setGeneratedAudio(audioBase64);
 
           // 2. Update Preview Code (HTML)
           const code = buildPodcastDocumentHtml({
@@ -1062,10 +1068,12 @@ const App: React.FC = () => {
               audioPlayerHtml: buildAudioPlayerHtml(audioBase64, audioMimeType),
           });
           setPreviewCode(code);
+          return true;
 
       } catch (e) {
           console.error("Regeneration failed", e);
-          alert("Failed to regenerate audio.");
+          alert("Failed to regenerate audio. Your previous audio and edited script were preserved.");
+          return false;
       } finally {
           setToolLoadingState(prev => ({ ...prev, 'regenerate': false }));
       }

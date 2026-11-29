@@ -16,6 +16,7 @@ import { DEFAULT_GEMINI_MODEL } from '../constants/geminiModels';
  */
 
 import express from 'express';
+import { safeFetch } from './safeFetch';
 
 type Router = express.Router;
 import { GoogleGenAI } from '@google/genai';
@@ -163,7 +164,7 @@ export const createMaggiRouter = (): Router => {
               return;
             }
 
-            const upstream = await fetch(`${target.baseUrl}/chat/completions`, {
+            const upstream = await safeFetch(`${target.baseUrl}/chat/completions`, {
               method: 'POST',
               headers: {
                 'Content-Type': 'application/json',
@@ -254,7 +255,7 @@ export const createMaggiRouter = (): Router => {
         const timeout = withTimeout(stream ? 180_000 : 120_000);
         let upstream: Response;
         try {
-          upstream = await fetch(`${resolvedBase}/chat/completions`, {
+          upstream = await safeFetch(`${resolvedBase}/chat/completions`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -331,7 +332,7 @@ export const createMaggiRouter = (): Router => {
         const timeout = withTimeout(120_000);
         let upstream: Response;
         try {
-          upstream = await fetch(`${resolvedBase}/api/chat`, {
+          upstream = await safeFetch(`${resolvedBase}/api/chat`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -448,7 +449,7 @@ export const createMaggiRouter = (): Router => {
         }
         let upstream: Response;
         try {
-          upstream = await fetch(`${resolvedBase}/embeddings`, {
+          upstream = await safeFetch(`${resolvedBase}/embeddings`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -519,21 +520,39 @@ export const createMaggiRouter = (): Router => {
           return;
         }
         const timeout = withTimeout(25_000);
-        const upstream = await fetch(url, {
+        const upstream = await safeFetch(url, {
           headers: {
             'User-Agent': 'Mozilla/5.0 (compatible; MAGGI-RAG/1.0; +https://github.com/tashfeenahmed/freellmapi)',
             Accept: 'text/html,application/xhtml+xml,text/plain;q=0.9,*/*;q=0.5',
           },
-          redirect: 'follow',
+          redirect: 'error',
           signal: timeout.signal,
         });
-        timeout.clear();
         if (!upstream.ok) {
+          timeout.clear();
           res.status(upstream.status).json({ error: `Fetch failed with ${upstream.status}` });
           return;
         }
         const contentType = upstream.headers.get('content-type') || '';
-        const raw = await upstream.text();
+        let raw: string;
+        try {
+          const reader = upstream.body?.getReader();
+          const chunks: Uint8Array[] = [];
+          let total = 0;
+          if (reader) {
+            for (;;) {
+              const { done, value } = await reader.read();
+              if (done) break;
+              total += value.byteLength;
+              if (total > 2 * 1024 * 1024) {
+                await reader.cancel();
+                throw new Error('Remote document exceeds the 2 MB limit');
+              }
+              chunks.push(value);
+            }
+          }
+          raw = Buffer.concat(chunks).toString('utf8');
+        } finally { timeout.clear(); }
         if (contentType.includes('text/html')) {
           const { text, title } = htmlToText(raw);
           res.json({ text, title: title || name, warnings });
@@ -609,7 +628,7 @@ export const createMaggiRouter = (): Router => {
           return;
         }
         const timeout = withTimeout(10_000);
-        const upstream = await fetch(`${base}/api/tags`, {
+        const upstream = await safeFetch(`${base}/api/tags`, {
           headers: {
             'User-Agent': 'aggrigator-ollama-proxy/1.0',
             'ngrok-skip-browser-warning': 'true',
@@ -666,7 +685,7 @@ export const createMaggiRouter = (): Router => {
               return { platform: target.platform, ok: true, models: target.defaultModels.map((m) => `google:${m}`), voiceModels };
             }
 
-            const modelsRes = await fetch(`${target.baseUrl}/models`, {
+            const modelsRes = await safeFetch(`${target.baseUrl}/models`, {
               headers: {
                 Authorization: `Bearer ${target.apiKey}`,
                 ...(target.extraHeaders ?? {}),
@@ -690,7 +709,7 @@ export const createMaggiRouter = (): Router => {
 
             // Some endpoints (e.g. Zhipu) don't expose GET /models — verify with a 1-token chat ping
             if (modelsRes.status === 404 || modelsRes.status === 405) {
-              const pingRes = await fetch(`${target.baseUrl}/chat/completions`, {
+              const pingRes = await safeFetch(`${target.baseUrl}/chat/completions`, {
                 method: 'POST',
                 headers: {
                   'Content-Type': 'application/json',
@@ -765,7 +784,7 @@ export const createMaggiRouter = (): Router => {
       const timeout = withTimeout(10_000);
       let upstream: Response;
       try {
-        upstream = await fetch(`${base}/models`, {
+        upstream = await safeFetch(`${base}/models`, {
           headers: key ? { Authorization: `Bearer ${key}` } : {},
           signal: timeout.signal,
         });
@@ -959,7 +978,7 @@ export const createMaggiRouter = (): Router => {
     const attempt = async (withFormat: boolean) => {
       const timeout = withTimeout(timeoutMs);
       try {
-        return await fetch(`${baseUrl}/audio/speech`, {
+        return await safeFetch(`${baseUrl}/audio/speech`, {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
@@ -1082,7 +1101,7 @@ export const createMaggiRouter = (): Router => {
     const runUrl = `${runBase}/run/${model}`;
     const timeout = withTimeout(60_000);
     try {
-      const upstream = await fetch(runUrl, {
+      const upstream = await safeFetch(runUrl, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

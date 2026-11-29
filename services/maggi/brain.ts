@@ -335,18 +335,15 @@ export const createBrain = (settings: MaggiSettings): MaggiBrain => {
         if (!trimmed.startsWith('data:')) continue;
         const json = trimmed.slice(5).trim();
         if (!json || json === '[DONE]') continue;
-        try {
-          const evt = JSON.parse(json);
-          if (evt.model) model = evt.model;
-          if (evt.routedVia) routedVia = evt.routedVia;
-          const delta = evt.delta ?? evt.choices?.[0]?.delta?.content ?? '';
-          if (delta) {
-            full += delta;
-            onDelta(delta);
-          }
-          if (evt.error) throw new Error(evt.error);
-        } catch {
-          /* ignore malformed keep-alive frames */
+        let evt: any;
+        try { evt = JSON.parse(json); } catch { continue; }
+        if (evt.error) throw new Error(String(evt.error));
+        if (evt.model) model = evt.model;
+        if (evt.routedVia) routedVia = evt.routedVia;
+        const delta = evt.delta ?? evt.choices?.[0]?.delta?.content ?? '';
+        if (delta) {
+          full += delta;
+          onDelta(delta);
         }
       }
     }

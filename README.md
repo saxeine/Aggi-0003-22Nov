@@ -306,7 +306,7 @@ Unified provider-agnostic bridge used by interactive Creation Studio applets.
 - **Application infographic**: `docs/application-infographic.html` is a standalone, printable and searchable visual overview of the session workflow, suite launcher tools, AI routes and persistence. It is based on the current code snapshot; update its tool directory and caveats when the underlying architecture or launchers change.
 
 **Last Updated**: `2026-11-21 00:00:00+01:00`
-- **Testing & CI**: `npm test` runs Vitest unit tests (`tests/`: podcast gating, history storage, tool prompts, podcast HTML, MAGGI key pool). `npm run lint` typechecks (strict mode). GitHub Actions (`.github/workflows/ci.yml`) runs install → lint → test → build on every push/PR.
+- **Testing & CI**: `npm test` runs Vitest unit tests (`tests/`: podcast gating, history storage, tool prompts, podcast HTML, MAGGI key pool). `npm run lint` typechecks (strict mode). No GitHub Actions workflow is currently included; run install, lint, test and build locally or configure CI separately.
 
 - **MAGGI — RAG engine rebuilt, with FreeLLMAPI as the brain**:
   - New top-level engine (`services/maggi/`, `components/MaggiView.tsx`, `hooks/useMaggi.ts`, `server/maggiRoutes.ts`) reachable from the library header via the **🧠** button. Full design doc: [`aDOCS/MAGGI.md`](aDOCS/MAGGI.md).
@@ -320,3 +320,12 @@ Unified provider-agnostic bridge used by interactive Creation Studio applets.
   - **Persistence**: IndexedDB index with localStorage fallback; incremental re-indexing by content hash means a reload never re-embeds and an unchanged file is a no-op.
   - **Server**: `/api/maggi/{chat,chat-stream,embed,extract,probe,health}`, with env-first secret resolution (`FREELLMAPI_BASE_URL`, `FREELLMAPI_API_KEY`), timeouts on every upstream call and actionable error translation.
   - **Tests**: `npm run test:maggi` — 42 offline assertions across tokenizer, chunker, BM25, embeddings, vector index, hybrid fusion, MMR, budget enforcement and citation assembly.
+
+
+### Security and deployment notes
+
+- Firestore storage now uses `users/{uid}/...` for sessions, holdings, settings, preferences and storyboards. Deploy `firestore.rules` together with the application after backing up existing data and testing rules in the Firebase emulator. Old top-level records are intentionally inaccessible under the new rules. Do not bulk-copy unattributed records: a trusted administrator must verify ownership and migrate each record to the appropriate user path. Existing local/offline data is not a substitute for a verified backup. Session saves still do not synchronize deletions reliably; verify backups and deletion behavior before relying on sync.
+- Server-side AI endpoints are not authenticated. Rate limits are not authorization: do not expose this server or server-funded provider keys publicly without an authenticating reverse proxy and appropriate per-user quotas.
+- MAGGI provider keys are held in memory for the current browser session, not saved in its persisted settings. Re-enter them after a reload. Other credential storage mechanisms should be reviewed separately.
+- Stock analysis is simulated and is not suitable for trading decisions. Crypto prices and candles fail closed when live data is unavailable; saved price snapshots can be stale.
+- Remote URL fetches reject redirects and non-public addresses, so server-side local/private network providers are unavailable. Browser-direct Ollama remains subject to browser networking and origin policies.

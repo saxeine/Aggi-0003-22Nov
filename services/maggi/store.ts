@@ -94,22 +94,29 @@ const EMPTY_USAGE: MaggiUsage = {
 // Settings persistence
 // ---------------------------------------------------------------------------
 
+const withoutSecrets = (settings: MaggiSettings): MaggiSettings => ({
+  ...settings,
+  freeLlmApiKey: '',
+  openAiApiKey: '',
+  freeLlmKeys: (settings.freeLlmKeys || []).map(entry => ({ ...entry, key: '' })),
+});
+
 export const loadMaggiSettings = (): MaggiSettings => {
   try {
     const raw = localStorage.getItem(MAGGI_SETTINGS_KEY);
     if (!raw) return { ...DEFAULT_MAGGI_SETTINGS };
-    return { ...DEFAULT_MAGGI_SETTINGS, ...JSON.parse(raw) };
+    const saved = { ...DEFAULT_MAGGI_SETTINGS, ...JSON.parse(raw) };
+    // Preserve legacy keys for this session only, then remove them from disk.
+    localStorage.setItem(MAGGI_SETTINGS_KEY, JSON.stringify(withoutSecrets(saved)));
+    return saved;
   } catch {
     return { ...DEFAULT_MAGGI_SETTINGS };
   }
 };
 
 export const saveMaggiSettings = (settings: MaggiSettings): void => {
-  try {
-    localStorage.setItem(MAGGI_SETTINGS_KEY, JSON.stringify(settings));
-  } catch {
-    /* quota — non fatal */
-  }
+  try { localStorage.setItem(MAGGI_SETTINGS_KEY, JSON.stringify(withoutSecrets(settings))); }
+  catch { /* quota — non fatal */ }
 };
 
 // ---------------------------------------------------------------------------
