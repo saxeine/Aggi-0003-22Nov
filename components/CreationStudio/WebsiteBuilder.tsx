@@ -392,6 +392,7 @@ Ensure your response is valid JSON that can be parsed by JSON.parse. Wrap it ins
                   <iframe
                     title="Landing Page Live Preview"
                     srcDoc={result.htmlCode}
+                    sandbox="allow-scripts allow-forms allow-popups"
                     className="w-full h-[55vh] border-0 bg-white"
                   />
                 )}

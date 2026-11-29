@@ -116,43 +116,7 @@ router.get('/prices', async (req, res) => {
     });
     res.json(result);
   } catch (error: any) {
-    console.log('[Crypto Prices] Serving resilient fallback values.');
-    
-    // Construct robust fallback data
-    const idList = typeof ids === 'string' ? ids.split(',') : [];
-    const fallbackData: Record<string, any> = {};
-    const nowSecs = Math.floor(Date.now() / 1000);
-    
-    idList.forEach(id => {
-      const fixed = SERVER_FALLBACK_PRICES[id];
-      if (fixed) {
-        const variation = 1 + (Math.random() * 0.008 - 0.004); // subtle fluctuation
-        const finalUsd = parseFloat((fixed.usd * variation).toFixed(fixed.usd < 1 ? 6 : 2));
-        const finalChange = parseFloat((fixed.usd_24h_change + (Math.random() * 0.4 - 0.2)).toFixed(2));
-        fallbackData[id] = {
-          usd: finalUsd,
-          usd_24h_change: finalChange,
-          last_updated_at: nowSecs
-        };
-      } else {
-        // Unknown / custom coin
-        let hashSeed = 0;
-        for (let i = 0; i < id.length; i++) hashSeed += id.charCodeAt(i);
-        const randPrice = parseFloat((0.85 + (hashSeed % 150) * 0.08).toFixed(3));
-        const randChange = parseFloat(((hashSeed % 20) - 10).toFixed(2));
-        fallbackData[id] = {
-          usd: randPrice,
-          usd_24h_change: randChange,
-          last_updated_at: nowSecs
-        };
-      }
-    });
-
-    res.json({
-      data: fallbackData,
-      source: 'fallback_mock',
-      warning: 'Using resilient mock fallback due to rate limit/connection issue'
-    });
+    res.status(503).json({ error: 'Live crypto prices are unavailable. No simulated prices are supplied.' });
   }
 });
 
@@ -182,22 +146,7 @@ router.get('/coin-info', async (req, res) => {
       change24h: info.market_data?.price_change_percentage_24h
     });
   } catch (error: any) {
-    console.log('[Crypto Info] Serving resilient fallback detail for:', id);
-    // Guesses / procedurally generated fallback if coingecko rate limits or fails in live environment
-    let hashSeed = 0;
-    for (let i = 0; i < (id as string).length; i++) hashSeed += (id as string).charCodeAt(i);
-    const randPrice = parseFloat((0.85 + (hashSeed % 150) * 0.08).toFixed(3));
-    const randChange = parseFloat(((hashSeed % 20) - 10).toFixed(2));
-    const guessedName = (id as string).split('-').map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(' ');
-    const guessedSymbol = guessedName.split(' ').map(w => w[0]).join('').substring(0, 4).toUpperCase();
-    res.json({
-      id,
-      symbol: guessedSymbol || 'CUST',
-      name: guessedName,
-      icon: '',
-      priceUsd: randPrice,
-      change24h: randChange
-    });
+    res.status(503).json({ error: 'Coin information is unavailable.' });
   }
 });
 
@@ -219,49 +168,7 @@ router.get('/ohlc', async (req, res) => {
     });
     res.json(result);
   } catch (error: any) {
-    console.log('[Crypto OHLC] Serving procedural fallback candles for:', id);
-    
-    // Create clean sequence of pseudo-random candles
-    const numDays = parseInt(days as string) || 7;
-    const now = Date.now();
-    
-    const basePrice = SERVER_FALLBACK_PRICES[id as string]?.usd || 1.25;
-    const candlesList: any[] = [];
-    
-    let numCandles = 30;
-    let stepMs = 24 * 3600 * 1000;
-    
-    if (numDays === 1) {
-      numCandles = 24;
-      stepMs = 3600 * 1000;
-    } else if (numDays === 7) {
-      numCandles = 28;
-      stepMs = 6 * 3600 * 1000;
-    } else {
-      numCandles = Math.min(100, Math.max(30, numDays));
-      stepMs = Math.round((numDays * 24 * 3600 * 1000) / numCandles);
-    }
-    
-    let currentCandlePrice = basePrice;
-    for (let i = 0; i < numCandles; i++) {
-      const candleTime = now - i * stepMs;
-      const changePercent = (Math.random() * 0.05 - 0.024); // -2.4% to +2.6%
-      const nextCandlePrice = currentCandlePrice * (1 - changePercent);
-      
-      const open = nextCandlePrice;
-      const close = currentCandlePrice;
-      const high = Math.max(open, close) * (1 + Math.random() * 0.008);
-      const low = Math.min(open, close) * (1 - Math.random() * 0.008);
-      
-      candlesList.unshift([candleTime, open, high, low, close]);
-      currentCandlePrice = nextCandlePrice;
-    }
-
-    res.json({
-      data: candlesList,
-      source: 'fallback_procedural_candles',
-      warning: 'Procedural chart rendered due to rate-limiting/error'
-    });
+    res.status(503).json({ error: 'Historical price data is unavailable. No simulated candles are supplied.' });
   }
 });
 
@@ -511,11 +418,7 @@ router.get('/news', async (req, res) => {
     return res.json({ data: cryptoCache[cacheKey].data, source: 'cache', info: 'returned cached data' });
   }
 
-  // 4. Programmatic high-fidelity news fallback
-  const programmaticNews = getProgrammaticFallbackNews(symbol);
-  const payload = { Data: programmaticNews };
-  cryptoCache[cacheKey] = { data: payload, timestamp: Date.now() };
-  return res.json({ data: payload, source: 'programmatic_fallback' });
+  return res.status(503).json({ error: 'News sources unavailable.' });
 });
 
 

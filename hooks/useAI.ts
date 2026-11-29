@@ -218,7 +218,7 @@ export const useAI = (
         setIsLoading(true);
     
         try {
-          const currentHistory = [...activeSession.history, userMsg];
+          const currentHistory = activeSession.history;
           
           let responseText = "";
           let groundingChunks = undefined;

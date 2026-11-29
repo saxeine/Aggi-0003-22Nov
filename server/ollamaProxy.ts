@@ -3,6 +3,7 @@
  * such as Cloudflare Tunnel / ngrok and remote Ollama hosts.
  */
 import express from 'express';
+import { safeFetch } from './safeFetch';
 
 const normaliseOllamaEndpoint = (raw: string): string => {
   let cleaned = (raw || '').replace(/[\s"'`<>]+/g, '').replace(/\/+$/, '');
@@ -77,7 +78,7 @@ export const createOllamaRouter = () => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 10_000);
     try {
-      const upstream = await fetch(`${validation.baseUrl}/api/tags`, {
+      const upstream = await safeFetch(`${validation.baseUrl}/api/tags`, {
         method: 'GET',
         headers: {
           'User-Agent': 'aggrigator-ollama-proxy/1.0',
@@ -160,7 +161,7 @@ export const createOllamaRouter = () => {
     });
 
     try {
-      const upstream = await fetch(`${validation.baseUrl}/api/chat`, {
+      const upstream = await safeFetch(`${validation.baseUrl}/api/chat`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

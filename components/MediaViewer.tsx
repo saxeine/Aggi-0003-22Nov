@@ -205,7 +205,7 @@ const MediaViewer: React.FC<MediaViewerProps> = ({ item, onClose }) => {
             srcDoc={decodedContent}
             title={item.name}
             className="w-full h-full border-none bg-white"
-            sandbox="allow-scripts allow-forms allow-popups allow-modals allow-same-origin allow-downloads"
+            sandbox="allow-scripts allow-forms allow-popups allow-modals allow-downloads"
           />
         );
       case 'document':

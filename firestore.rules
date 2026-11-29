@@ -35,36 +35,16 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
-    match /sessions/{sessionId} {
-      allow read, write: if true;
+    // New data is isolated by Firebase user ID. Legacy top-level documents
+    // are intentionally denied; see the migration notes in README.
+    match /users/{userId}/{collectionName}/{documentId} {
+      allow read, write: if isSignedIn() && request.auth.uid == userId
+        && collectionName in ['sessions', 'crypto_holdings', 'stock_holdings',
+          'forex_holdings', 'settings', 'user_preferences', 'storyboards'];
     }
 
     match /test/{documentId} {
-      allow read: if true;
-    }
-
-    match /crypto_holdings/{holdingId} {
-      allow read, write: if true;
-    }
-
-    match /stock_holdings/{holdingId} {
-      allow read, write: if true;
-    }
-
-    match /forex_holdings/{holdingId} {
-      allow read, write: if true;
-    }
-
-    match /settings/{settingId} {
-      allow read, write: if true;
-    }
-
-    match /user_preferences/{prefId} {
-      allow read, write: if true;
-    }
-
-    match /storyboards/{storyboardId} {
-      allow read, write: if true;
+      allow read: if isSignedIn();
     }
 
     match /travel_intell_reports/{reportId} {

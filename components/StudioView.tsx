@@ -50,7 +50,7 @@ interface StudioViewProps {
   onLoadAudio?: (item: MediaItem) => void;
   onRemoveMediaItem?: (id: string) => void;
   onRenameMediaItem?: (id: string, name: string) => void;
-  onRegenerate?: (newScript: string, engine: AudioEngine) => void;
+  onRegenerate?: (newScript: string, engine: AudioEngine) => Promise<boolean>;
   prompts: PromptTemplate[];
   onAddPrompt: (title: string, content: string) => void;
   onDeletePrompt: (id: string) => void;

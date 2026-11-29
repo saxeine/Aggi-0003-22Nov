@@ -2,6 +2,7 @@
  * Gemini-backed routes + shared helpers (client, retry queue, model routing).
  */
 import express from 'express';
+import { safeFetch } from './safeFetch';
 import fs from 'fs';
 import path from 'path';
 import { GoogleGenAI } from '@google/genai';
@@ -214,6 +215,8 @@ export const generateContentWithFallback = async (
         || Boolean(params?.config?.speechConfig)
         || (Array.isArray(params?.config?.responseModalities)
           && params.config.responseModalities.some((m: any) => String(m).toUpperCase() === 'AUDIO'));
+      // Text requests must never silently switch models; surface the failure.
+      if (!isTtsRequest) throw error;
       const isMultiSpeakerTts = Boolean(params?.config?.speechConfig?.multiSpeakerVoiceConfig);
 
       const fallbackCandidates = isTtsRequest
@@ -688,7 +691,7 @@ export const createCustomAiRouter = () => {
         ...(Number.isInteger(maxTokens) && maxTokens > 0 && maxTokens <= 128 ? { max_tokens: maxTokens } : {}),
       };
 
-      const response = await fetch(fullUrl, {
+      const response = await safeFetch(fullUrl, {
         method: 'POST',
         headers,
         body: JSON.stringify(body),

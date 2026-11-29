@@ -25,6 +25,7 @@ export const fetchAllPrices = async (customCoinsList?: { id: string }[]): Promis
     }
     const result = await safeJson(response);
     const data = result.data;
+    if (result.source === 'stale' || result.source === 'fallback_mock') throw new Error('Current market prices unavailable.');
     
     if (!data || typeof data !== 'object') {
       console.warn("Price data is not an object:", data);
@@ -54,6 +55,7 @@ export const fetchOHLC = async (id: CoinId, days: number, currentPrice: number):
     }
     const result = await safeJson(response);
     const data = result.data;
+    if (result.source === 'stale' || result.source === 'fallback_procedural_candles') throw new Error('Current historical data unavailable.');
     
     if (!Array.isArray(data)) {
       console.warn(`OHLC data for ${id} is not an array:`, data);
@@ -71,11 +73,7 @@ export const fetchOHLC = async (id: CoinId, days: number, currentPrice: number):
     }));
   } catch (error) {
     console.log('[Crypto API] OHLC fetch notification:', error);
-    // Return a mock candle if fetch fails to keep analysis alive
-    const now = Date.now();
-    return [
-      { time: now - 3600000, open: currentPrice * 0.99, high: currentPrice * 1.01, low: currentPrice * 0.985, close: currentPrice, volume: 100 }
-    ];
+    throw error;
   }
 };
 

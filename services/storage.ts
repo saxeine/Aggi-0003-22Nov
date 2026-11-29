@@ -1,6 +1,16 @@
 import { Session } from '../types';
-import { db, handleFirestoreError, OperationType, firebaseReadyPromise, isFirebaseAvailable } from './firebase';
+import { db, auth, handleFirestoreError, OperationType, firebaseReadyPromise, isFirebaseAvailable } from './firebase';
 import { collection, getDocs, doc, writeBatch, setDoc, deleteDoc } from 'firebase/firestore';
+
+
+// Travel reports have their own owner-validated top-level rules. Other
+// collections are scoped by authenticated UID, never shared top-level paths.
+const ownerCollection = (name: string) => {
+  if (name === 'travel_intell_reports') return collection(db, name);
+  const uid = auth?.currentUser?.uid;
+  if (!uid) throw new Error('Sign in before accessing cloud storage.');
+  return collection(db, 'users', uid, name);
+};
 
 const COLLECTION_NAME = 'sessions';
 const IDB_NAME = 'GeminiMediaAggregatorDB';
@@ -70,7 +80,7 @@ export const saveDocToFirestore = async (collectionName: string, docId: string, 
     try {
       // Remove any undefined fields to prevent Firestore serialization errors
       const cleanData = JSON.parse(JSON.stringify(data));
-      const docRef = doc(db, collectionName, docId);
+      const docRef = doc(ownerCollection(collectionName), docId);
       await setDoc(docRef, cleanData);
       console.log(`Successfully persisted ${docId} in Firebase collection: ${collectionName}`);
     } catch (e: any) {
@@ -95,7 +105,7 @@ export const deleteDocFromFirestore = async (collectionName: string, docId: stri
     const isReady = await firebaseReadyPromise;
     if (!isReady || !isFirebaseAvailable) return;
     try {
-      await deleteDoc(doc(db, collectionName, docId));
+      await deleteDoc(doc(ownerCollection(collectionName), docId));
       console.log(`Successfully deleted ${docId} from Firebase collection: ${collectionName}`);
     } catch (e: any) {
       if (e?.code === 'permission-denied' || e?.message?.includes('permission')) {
@@ -119,7 +129,7 @@ export const getDocsFromFirestore = async (collectionName: string): Promise<any[
     const isReady = await firebaseReadyPromise;
     if (!isReady || !isFirebaseAvailable) return [];
     try {
-      const querySnapshot = await getDocs(collection(db, collectionName));
+      const querySnapshot = await getDocs(ownerCollection(collectionName));
       const results: any[] = [];
       querySnapshot.forEach((doc) => {
         results.push({ id: doc.id, ...doc.data() });
@@ -151,7 +161,7 @@ export const getDocFromFirestore = async (collectionName: string, docId: string)
     if (!isReady || !isFirebaseAvailable) return null;
     try {
       const { getDoc } = await import('firebase/firestore');
-      const docSnap = await getDoc(doc(db, collectionName, docId));
+      const docSnap = await getDoc(doc(ownerCollection(collectionName), docId));
       if (docSnap.exists()) {
         return docSnap.data();
       }
@@ -201,7 +211,7 @@ export const saveSessionsToDB = async (sessions: Session[]): Promise<void> => {
           try {
             const batch = writeBatch(db);
             sessions.forEach(session => {
-                const docRef = doc(db!, COLLECTION_NAME, session.id);
+                const docRef = doc(ownerCollection(COLLECTION_NAME), session.id);
                 
                 // Prepare object with primitive/serializable types
                 // Explicitly convert Date objects to strings for Firestore compatibility in JSON
@@ -263,7 +273,7 @@ export const loadSessionsFromDB = async (): Promise<Session[]> => {
       const isReady = await firebaseReadyPromise;
       if (isReady && isFirebaseAvailable) {
           try {
-            const querySnapshot = await getDocs(collection(db, COLLECTION_NAME));
+            const querySnapshot = await getDocs(ownerCollection(COLLECTION_NAME));
             const sessions: Session[] = [];
             querySnapshot.forEach((doc) => {
               const data = doc.data();

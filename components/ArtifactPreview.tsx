@@ -437,7 +437,7 @@ const ArtifactPreview: React.FC<ArtifactPreviewProps> = ({
           title="Artifact Preview"
           srcDoc={themedCode}
           className="w-full h-full border-none"
-          sandbox="allow-scripts allow-forms allow-popups allow-modals allow-same-origin allow-downloads"
+          sandbox="allow-scripts allow-forms allow-popups allow-modals allow-downloads"
         />
       </div>
     </div>
